@@ -1,0 +1,1426 @@
+{
+  "info": {
+    "name": "Voshio Processing API v1.0 — Examples",
+    "description": "Developer integration collection. The service is bound to the VM's localhost. Use an SSH tunnel or an approved private HTTPS gateway. Import environment, set API key locally, then send requests manually in sequence; do not Run All against live paid APIs because jobs are asynchronous. Never share populated secret variables. All response examples are synthetic; no actual meeting contents, server address, or keys.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "api_key",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "meeting_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "meeting_title",
+      "value": "Voshio pilot meeting",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "transcription_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "minutes_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "failed_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Service OK',()=>pm.expect(pm.response.json().status).to.eql('ok'));",
+              "console.log('Mock mode:',pm.response.json().mock_providers);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health",
+        "description": "Public liveness; check mock_providers=false before real tests."
+      },
+      "response": [
+        {
+          "name": "Healthy / real providers",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "Public liveness; check mock_providers=false before real tests."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"status\": \"ok\",\n  \"mock_providers\": false\n}"
+        },
+        {
+          "name": "Healthy / mock providers",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "Public liveness; check mock_providers=false before real tests."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"status\": \"ok\",\n  \"mock_providers\": true\n}"
+        }
+      ]
+    },
+    {
+      "name": "02 — Upload audio (one or more files)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('meeting_id')) { pm.environment.set('meeting_id', 'pilot-' + pm.variables.replaceIn('{{$guid}}')); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202', () => pm.response.to.have.status(202));",
+              "if (pm.response.code === 202) { const r = pm.response.json(); pm.test('Upload complete', () => {pm.expect(r.upload_status).to.eql('completed');pm.expect(r.file_count).to.be.above(0);pm.expect(r.job_id).to.be.a('string');}); pm.environment.set('transcription_job_id',r.job_id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions",
+        "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "meeting_id",
+              "value": "{{meeting_id}}",
+              "type": "text"
+            },
+            {
+              "key": "title",
+              "value": "{{meeting_title}}",
+              "type": "text"
+            },
+            {
+              "key": "files",
+              "type": "file",
+              "src": [],
+              "description": "Part 1: choose the first file."
+            },
+            {
+              "key": "files",
+              "type": "file",
+              "src": [],
+              "description": "Part 2: choose the second file; remove/disable if unnecessary."
+            }
+          ]
+        }
+      },
+      "response": [
+        {
+          "name": "Upload accepted — 2 files",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions",
+            "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meeting_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "{{meeting_title}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 1: choose the first file."
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 2: choose the second file; remove/disable if unnecessary."
+                }
+              ]
+            }
+          },
+          "status": "Accepted",
+          "code": 202,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"queued\",\n  \"stage\": \"queued\",\n  \"progress\": 0,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"job_id\": \"11111111111111111111111111111111\",\n  \"upload_status\": \"completed\",\n  \"file_count\": 2,\n  \"uploaded_bytes\": 2400000,\n  \"status_url\": \"/v1/jobs/11111111111111111111111111111111\"\n}"
+        },
+        {
+          "name": "Duplicate meeting",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions",
+            "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meeting_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "{{meeting_title}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 1: choose the first file."
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 2: choose the second file; remove/disable if unnecessary."
+                }
+              ]
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Meeting already has a transcription; retrieve by meeting ID.\"\n}"
+        },
+        {
+          "name": "Upload too large",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions",
+            "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meeting_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "{{meeting_title}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 1: choose the first file."
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 2: choose the second file; remove/disable if unnecessary."
+                }
+              ]
+            }
+          },
+          "status": "Payload Too Large",
+          "code": 413,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Total upload exceeds configured limit\"\n}"
+        },
+        {
+          "name": "Unsupported format",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions",
+            "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meeting_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "{{meeting_title}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 1: choose the first file."
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 2: choose the second file; remove/disable if unnecessary."
+                }
+              ]
+            }
+          },
+          "status": "Unsupported Media Type",
+          "code": 415,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Unsupported audio format\"\n}"
+        },
+        {
+          "name": "Invalid API key",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions",
+            "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meeting_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "{{meeting_title}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 1: choose the first file."
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Part 2: choose the second file; remove/disable if unnecessary."
+                }
+              ]
+            }
+          },
+          "status": "Unauthorized",
+          "code": 401,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Invalid API key\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "03 — Find transcription job by meeting ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if (pm.response.code===200) {let r=pm.response.json(); pm.environment.set('transcription_job_id',r.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/meetings/{{meeting_id}}/transcription",
+        "description": "Recover job ID after upload or duplicate response."
+      },
+      "response": [
+        {
+          "name": "Meeting job found",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/meetings/{{meeting_id}}/transcription",
+            "description": "Recover job ID after upload or duplicate response."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"succeeded\",\n  \"stage\": \"completed\",\n  \"progress\": 100,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:40+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": 120.25,\n  \"provider_request_id\": \"example-provider-id\",\n  \"processing_seconds\": 20.5\n}"
+        },
+        {
+          "name": "Meeting not found",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/meetings/{{meeting_id}}/transcription",
+            "description": "Recover job ID after upload or duplicate response."
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Meeting not found\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "04 — Transcription status (poll manually)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test('Valid job status and progress', () => { pm.expect(['queued','running','succeeded','failed']).to.include(r.status); pm.expect(r.progress).to.be.within(0,100); });",
+              "pm.test('Job kind', () => pm.expect(r.kind).to.eql('transcription'));",
+              "console.log('Job status:', r.status, r.stage, r.progress, r.error_code, r.error_message);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+        "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+      },
+      "response": [
+        {
+          "name": "Queued",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"queued\",\n  \"stage\": \"queued\",\n  \"progress\": 0,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Merging",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"running\",\n  \"stage\": \"merging_audio\",\n  \"progress\": 17,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Waiting for Azure",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"running\",\n  \"stage\": \"transcribing\",\n  \"progress\": 55,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": 120.25,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Succeeded",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"succeeded\",\n  \"stage\": \"completed\",\n  \"progress\": 100,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:40+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": 120.25,\n  \"provider_request_id\": \"example-provider-id\",\n  \"processing_seconds\": 20.5,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Failed: throttled",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"failed\",\n  \"stage\": \"failed\",\n  \"progress\": 55,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": \"provider_http_429\",\n  \"error_message\": \"Provider quota or rate limit.\",\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": 12.3,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Job not found",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+            "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Job not found\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "05 — Full transcript",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if (pm.response.code===200) {const r=pm.response.json(); pm.test('Transcript shape',()=>{pm.expect(r.text).to.be.a('string');pm.expect(r.turns).to.be.an('array');pm.expect(r.speakers).to.be.an('object');});}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/result",
+        "description": "Only after transcription succeeded. JSON contains text, speakers, turns, timestamps and duration. HTTP 409 if not ready."
+      },
+      "response": [
+        {
+          "name": "Transcript result",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/result",
+            "description": "Only after transcription succeeded. JSON contains text, speakers, turns, timestamps and duration. HTTP 409 if not ready."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"meeting_id\": \"example-meeting-001\",\n  \"title\": \"جلسه نمونه توسعه\",\n  \"duration_seconds\": 120.25,\n  \"text\": \"نسخه آزمایشی را سه‌شنبه آماده کنیم.\\nمن مستندات را تا دوشنبه تکمیل می‌کنم.\",\n  \"speakers\": {\n    \"S1\": \"1\",\n    \"S2\": \"2\"\n  },\n  \"turns\": [\n    {\n      \"id\": \"T001\",\n      \"speaker_id\": \"S1\",\n      \"start_ms\": 0,\n      \"end_ms\": 3500,\n      \"text\": \"نسخه آزمایشی را سه‌شنبه آماده کنیم.\"\n    },\n    {\n      \"id\": \"T002\",\n      \"speaker_id\": \"S2\",\n      \"start_ms\": 3800,\n      \"end_ms\": 7800,\n      \"text\": \"من مستندات را تا دوشنبه تکمیل می‌کنم.\"\n    }\n  ],\n  \"model\": \"MAI-Transcribe-2.5\"\n}"
+        },
+        {
+          "name": "Transcript not ready",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/result",
+            "description": "Only after transcription succeeded. JSON contains text, speakers, turns, timestamps and duration. HTTP 409 if not ready."
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": {\n    \"id\": \"11111111111111111111111111111111\",\n    \"meeting_id\": \"example-meeting-001\",\n    \"kind\": \"transcription\",\n    \"status\": \"running\",\n    \"stage\": \"transcribing\",\n    \"progress\": 55,\n    \"created_at\": \"2026-12-28T10:00:00+00:00\",\n    \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n    \"error_code\": null,\n    \"error_message\": null,\n    \"cost_usd\": null,\n    \"duration_seconds\": null,\n    \"provider_request_id\": null,\n    \"processing_seconds\": null\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "06 — Generate personalized minutes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202',()=>pm.response.to.have.status(202));",
+              "if(pm.response.code===202){const r=pm.response.json();pm.environment.set('minutes_job_id',r.job_id);}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/minutes",
+        "description": "Consumes existing transcript; new paid Sol request each time. Profile optional, custom text values treated as data. Use {} for baseline without personalization; no free-form prompt field.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"profile\": {\n    \"name\": \"حامد\",\n    \"roles\": [\n      \"مدیرعامل\"\n    ],\n    \"priorities\": [\n      \"ریسک‌ها\",\n      \"هزینه‌ها\",\n      \"تصمیم‌ها\"\n    ],\n    \"detail_level\": \"detailed\"\n  },\n  \"language\": \"fa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Minutes requested",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/minutes",
+            "description": "Consumes existing transcript; new paid Sol request each time. Profile optional, custom text values treated as data. Use {} for baseline without personalization; no free-form prompt field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": {\n    \"name\": \"حامد\",\n    \"roles\": [\n      \"مدیرعامل\"\n    ],\n    \"priorities\": [\n      \"ریسک‌ها\",\n      \"هزینه‌ها\",\n      \"تصمیم‌ها\"\n    ],\n    \"detail_level\": \"detailed\"\n  },\n  \"language\": \"fa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Accepted",
+          "code": 202,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"22222222222222222222222222222222\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"minutes\",\n  \"status\": \"queued\",\n  \"stage\": \"queued\",\n  \"progress\": 0,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"job_id\": \"22222222222222222222222222222222\",\n  \"status_url\": \"/v1/jobs/22222222222222222222222222222222\"\n}"
+        },
+        {
+          "name": "Transcript not ready",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/minutes",
+            "description": "Consumes existing transcript; new paid Sol request each time. Profile optional, custom text values treated as data. Use {} for baseline without personalization; no free-form prompt field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": {\n    \"name\": \"حامد\",\n    \"roles\": [\n      \"مدیرعامل\"\n    ],\n    \"priorities\": [\n      \"ریسک‌ها\",\n      \"هزینه‌ها\",\n      \"تصمیم‌ها\"\n    ],\n    \"detail_level\": \"detailed\"\n  },\n  \"language\": \"fa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Transcript not ready\"\n}"
+        },
+        {
+          "name": "Unknown field rejected",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/minutes",
+            "description": "Consumes existing transcript; new paid Sol request each time. Profile optional, custom text values treated as data. Use {} for baseline without personalization; no free-form prompt field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": {\n    \"name\": \"حامد\",\n    \"roles\": [\n      \"مدیرعامل\"\n    ],\n    \"priorities\": [\n      \"ریسک‌ها\",\n      \"هزینه‌ها\",\n      \"تصمیم‌ها\"\n    ],\n    \"detail_level\": \"detailed\"\n  },\n  \"language\": \"fa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": [\n    {\n      \"type\": \"extra_forbidden\",\n      \"loc\": [\n        \"body\",\n        \"instruction\"\n      ],\n      \"msg\": \"Extra inputs are not permitted\",\n      \"input\": \"custom instruction\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "07 — Minutes status (poll manually)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test('Valid job status and progress', () => { pm.expect(['queued','running','succeeded','failed']).to.include(r.status); pm.expect(r.progress).to.be.within(0,100); });",
+              "pm.test('Job kind', () => pm.expect(r.kind).to.eql('minutes'));",
+              "console.log('Job status:', r.status, r.stage, r.progress, r.error_code, r.error_message);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{minutes_job_id}}",
+        "description": "Poll until succeeded or failed. No extra inference call when polling."
+      },
+      "response": [
+        {
+          "name": "Generating",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{minutes_job_id}}",
+            "description": "Poll until succeeded or failed. No extra inference call when polling."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"22222222222222222222222222222222\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"minutes\",\n  \"status\": \"running\",\n  \"stage\": \"generating_minutes\",\n  \"progress\": 20,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Completed",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{minutes_job_id}}",
+            "description": "Poll until succeeded or failed. No extra inference call when polling."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"22222222222222222222222222222222\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"minutes\",\n  \"status\": \"succeeded\",\n  \"stage\": \"completed\",\n  \"progress\": 100,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:40+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": 0.0125,\n  \"duration_seconds\": null,\n  \"provider_request_id\": \"example-provider-id\",\n  \"processing_seconds\": 12.4,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        },
+        {
+          "name": "Provider error",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{minutes_job_id}}",
+            "description": "Poll until succeeded or failed. No extra inference call when polling."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"22222222222222222222222222222222\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"minutes\",\n  \"status\": \"failed\",\n  \"stage\": \"failed\",\n  \"progress\": 20,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": \"provider_http_401\",\n  \"error_message\": \"Check provider credentials.\",\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": 1.4,\n  \"progress_is_estimate\": true,\n  \"provider_progress_available\": false\n}"
+        }
+      ]
+    },
+    {
+      "name": "08 — Minutes result",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const r=pm.response.json();pm.test('Minutes shape',()=>{pm.expect(r.markdown).to.be.a('string').and.not.empty;pm.expect(r.format).to.eql('markdown');});console.log('Cost:',r.cost_usd,'Usage:',r.usage);}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/minutes/{{minutes_job_id}}/result",
+        "description": "Returns Markdown, usage, prompt version and cost_usd. HTTP 409 if not ready."
+      },
+      "response": [
+        {
+          "name": "Minutes result",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/minutes/{{minutes_job_id}}/result",
+            "description": "Returns Markdown, usage, prompt version and cost_usd. HTTP 409 if not ready."
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"meeting_id\": \"example-meeting-001\",\n  \"transcript_job_id\": \"11111111111111111111111111111111\",\n  \"minutes_id\": \"22222222222222222222222222222222\",\n  \"format\": \"markdown\",\n  \"markdown\": \"# جلسه نمونه توسعه\\n**نوع جلسه:** برنامه‌ریزی\\n\\n## خلاصهٔ اجرایی\\nآماده‌سازی نسخهٔ آزمایشی برای سه‌شنبه پیشنهاد شد.\\n\\n### جمع‌بندی موضوعی\\n- تکمیل مستندات تا دوشنبه (T002).\\n\\n## تصمیم‌های قطعی\\nتصمیم قطعی ثبت نشد.\\n\\n## پیشنهادها و موضوعات باز\\n- آماده‌سازی نسخه آزمایشی سه‌شنبه (T001).\\n\\n## اقدامات بعدی\\n| اقدام | مسئول | مهلت | مرجع |\\n|---|---|---|---|\\n| تکمیل مستندات | S2 | دوشنبه | T002 |\",\n  \"model\": \"openai/gpt-6.2-sol\",\n  \"prompt_version\": \"baseline-v3+personalization-v2\",\n  \"cost_usd\": 0.0125,\n  \"usage\": {\n    \"prompt_tokens\": 1200,\n    \"completion_tokens\": 300,\n    \"total_tokens\": 1500,\n    \"cost\": 0.0125\n  }\n}"
+        },
+        {
+          "name": "Minutes not ready",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/minutes/{{minutes_job_id}}/result",
+            "description": "Returns Markdown, usage, prompt version and cost_usd. HTTP 409 if not ready."
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": {\n    \"id\": \"22222222222222222222222222222222\",\n    \"meeting_id\": \"example-meeting-001\",\n    \"kind\": \"minutes\",\n    \"status\": \"running\",\n    \"stage\": \"generating_minutes\",\n    \"progress\": 20,\n    \"created_at\": \"2026-12-28T10:00:00+00:00\",\n    \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n    \"error_code\": null,\n    \"error_message\": null,\n    \"cost_usd\": null,\n    \"duration_seconds\": null,\n    \"provider_request_id\": null,\n    \"processing_seconds\": null\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "09 — Retry FAILED job (optional, may charge)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Retry outcome',()=>pm.expect([202,409,422]).to.include(pm.response.code));",
+              "console.log(pm.response.code===202?'Retry accepted':'Retry not started');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{failed_job_id}}/retry",
+        "description": "Use ONLY for a failed job after checking provider billing. Change false to true intentionally; this request is disabled by default with false to prevent unintended paid retries.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirm_possible_duplicate_charge\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Retry rejected unless confirmed",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{failed_job_id}}/retry",
+            "description": "Use ONLY for a failed job after checking provider billing. Change false to true intentionally; this request is disabled by default with false to prevent unintended paid retries.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm_possible_duplicate_charge\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": [\n    {\n      \"type\": \"literal_error\",\n      \"loc\": [\n        \"body\",\n        \"confirm_possible_duplicate_charge\"\n      ],\n      \"msg\": \"Input should be True\",\n      \"input\": false,\n      \"ctx\": {\n        \"expected\": \"True\"\n      }\n    }\n  ]\n}"
+        },
+        {
+          "name": "Retry accepted (confirmation true)",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{failed_job_id}}/retry",
+            "description": "Use ONLY for a failed job after checking provider billing. Change false to true intentionally; this request is disabled by default with false to prevent unintended paid retries.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"confirm_possible_duplicate_charge\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Accepted",
+          "code": 202,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"11111111111111111111111111111111\",\n  \"meeting_id\": \"example-meeting-001\",\n  \"kind\": \"transcription\",\n  \"status\": \"queued\",\n  \"stage\": \"queued\",\n  \"progress\": 0,\n  \"created_at\": \"2026-12-28T10:00:00+00:00\",\n  \"updated_at\": \"2026-12-28T10:00:00+00:00\",\n  \"error_code\": null,\n  \"error_message\": null,\n  \"cost_usd\": null,\n  \"duration_seconds\": null,\n  \"provider_request_id\": null,\n  \"processing_seconds\": null\n}"
+        },
+        {
+          "name": "Job is not failed",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{failed_job_id}}/retry",
+            "description": "Use ONLY for a failed job after checking provider billing. Change false to true intentionally; this request is disabled by default with false to prevent unintended paid retries.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm_possible_duplicate_charge\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Request-ID",
+              "value": "example-request-id"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"detail\": \"Only failed jobs may be retried.\"\n}"
+        }
+      ]
+    }
+  ]
+}

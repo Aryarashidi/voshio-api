@@ -1,0 +1,19 @@
+services:
+  voshio:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - voshio-data:/data
+    restart: unless-stopped
+    stop_grace_period: 35m
+    mem_limit: 4g
+    cpus: 2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+volumes:
+  voshio-data:

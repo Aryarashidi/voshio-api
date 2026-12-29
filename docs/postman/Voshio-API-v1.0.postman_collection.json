@@ -1,0 +1,370 @@
+{
+  "info": {
+    "name": "Voshio Processing API v1.0",
+    "description": "Developer integration collection. The service is bound to the VM's localhost. Use an SSH tunnel or an approved private HTTPS gateway. Import environment, set API key locally, then send requests manually in sequence; do not Run All against live paid APIs because jobs are asynchronous. Never share populated secret variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "api_key",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "meeting_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "meeting_title",
+      "value": "Voshio pilot meeting",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "transcription_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "minutes_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    },
+    {
+      "key": "failed_job_id",
+      "value": "",
+      "type": "string",
+      "description": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Service OK',()=>pm.expect(pm.response.json().status).to.eql('ok'));",
+              "console.log('Mock mode:',pm.response.json().mock_providers);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health",
+        "description": "Public liveness; check mock_providers=false before real tests."
+      },
+      "response": []
+    },
+    {
+      "name": "02 — Upload audio (one or more files)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('meeting_id')) { pm.environment.set('meeting_id', 'pilot-' + pm.variables.replaceIn('{{$guid}}')); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202', () => pm.response.to.have.status(202));",
+              "if (pm.response.code === 202) { const r = pm.response.json(); pm.test('Upload complete', () => {pm.expect(r.upload_status).to.eql('completed');pm.expect(r.file_count).to.be.above(0);pm.expect(r.job_id).to.be.a('string');}); pm.environment.set('transcription_job_id',r.job_id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions",
+        "description": "Select one or more local audio files. Keep duplicate files fields in chronological order. Content-Type multipart/form-data is set automatically by Postman. Use a new meeting_id for each new test; 409 means this meeting already has a job. Real mode incurs Azure cost.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "meeting_id",
+              "value": "{{meeting_id}}",
+              "type": "text"
+            },
+            {
+              "key": "title",
+              "value": "{{meeting_title}}",
+              "type": "text"
+            },
+            {
+              "key": "files",
+              "type": "file",
+              "src": [],
+              "description": "Part 1: choose the first file."
+            },
+            {
+              "key": "files",
+              "type": "file",
+              "src": [],
+              "description": "Part 2: choose the second file; remove/disable if unnecessary."
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 — Find transcription job by meeting ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if (pm.response.code===200) {let r=pm.response.json(); pm.environment.set('transcription_job_id',r.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/meetings/{{meeting_id}}/transcription",
+        "description": "Recover job ID after upload or duplicate response."
+      },
+      "response": []
+    },
+    {
+      "name": "04 — Transcription status (poll manually)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test('Valid job status and progress', () => { pm.expect(['queued','running','succeeded','failed']).to.include(r.status); pm.expect(r.progress).to.be.within(0,100); });",
+              "pm.test('Job kind', () => pm.expect(r.kind).to.eql('transcription'));",
+              "console.log('Job status:', r.status, r.stage, r.progress, r.error_code, r.error_message);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{transcription_job_id}}",
+        "description": "Poll until succeeded or failed. Provider inference does not report real percentage; progress is stage-based."
+      },
+      "response": []
+    },
+    {
+      "name": "05 — Full transcript",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if (pm.response.code===200) {const r=pm.response.json(); pm.test('Transcript shape',()=>{pm.expect(r.text).to.be.a('string');pm.expect(r.turns).to.be.an('array');pm.expect(r.speakers).to.be.an('object');});}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/result",
+        "description": "Only after transcription succeeded. JSON contains text, speakers, turns, timestamps and duration. HTTP 409 if not ready."
+      },
+      "response": []
+    },
+    {
+      "name": "06 — Generate personalized minutes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202',()=>pm.response.to.have.status(202));",
+              "if(pm.response.code===202){const r=pm.response.json();pm.environment.set('minutes_job_id',r.job_id);}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/transcriptions/{{transcription_job_id}}/minutes",
+        "description": "Consumes existing transcript; new paid Sol request each time. Profile optional, custom text values treated as data. Use {} for baseline without personalization; no free-form prompt field.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"profile\": {\n    \"name\": \"حامد\",\n    \"roles\": [\n      \"مدیرعامل\"\n    ],\n    \"priorities\": [\n      \"ریسک‌ها\",\n      \"هزینه‌ها\",\n      \"تصمیم‌ها\"\n    ],\n    \"detail_level\": \"detailed\"\n  },\n  \"language\": \"fa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 — Minutes status (poll manually)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test('Valid job status and progress', () => { pm.expect(['queued','running','succeeded','failed']).to.include(r.status); pm.expect(r.progress).to.be.within(0,100); });",
+              "pm.test('Job kind', () => pm.expect(r.kind).to.eql('minutes'));",
+              "console.log('Job status:', r.status, r.stage, r.progress, r.error_code, r.error_message);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{minutes_job_id}}",
+        "description": "Poll until succeeded or failed. No extra inference call when polling."
+      },
+      "response": []
+    },
+    {
+      "name": "08 — Minutes result",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const r=pm.response.json();pm.test('Minutes shape',()=>{pm.expect(r.markdown).to.be.a('string').and.not.empty;pm.expect(r.format).to.eql('markdown');});console.log('Cost:',r.cost_usd,'Usage:',r.usage);}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/minutes/{{minutes_job_id}}/result",
+        "description": "Returns Markdown, usage, prompt version and cost_usd. HTTP 409 if not ready."
+      },
+      "response": []
+    },
+    {
+      "name": "09 — Retry FAILED job (optional, may charge)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Retry outcome',()=>pm.expect([202,409,422]).to.include(pm.response.code));",
+              "console.log(pm.response.code===202?'Retry accepted':'Retry not started');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{api_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/v1/jobs/{{failed_job_id}}/retry",
+        "description": "Use ONLY for a failed job after checking provider billing. Change false to true intentionally; this request is disabled by default with false to prevent unintended paid retries.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirm_possible_duplicate_charge\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}
