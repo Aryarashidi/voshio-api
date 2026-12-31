@@ -8,6 +8,8 @@ import asyncio, hashlib, hmac, json, os, re, secrets, shutil, sqlite3, subproces
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile, Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 import providers
+import audio_client
+from grouping import parse_manifest
 import logging
 from contextvars import ContextVar
 from logging.handlers import RotatingFileHandler
@@ -123,7 +125,14 @@ def merge(paths, target, progress):
             progress(10+int(15*(i+1)/len(paths)))
         manifest=work/"concat.txt"
         manifest.write_text("".join(f"file '{p.name}'\n" for p in parts),encoding="ascii")
-        run_ffmpeg(["-f","concat","-safe","1","-i",str(manifest),"-c:a","flac",str(target)])
+        try:
+            run_ffmpeg(["-f","concat","-safe","1","-i",str(manifest),"-c:a","flac",str(target)])
+        except providers.Issue:
+            # Some FFmpeg builds reuse FLAC STREAMINFO across concat-demuxer inputs,
+            # rejecting a block size valid in a later part. Decode each part separately.
+            args=[x for part in parts for x in ("-i",str(part))]
+            filters="".join(f"[{i}:a:0]" for i in range(len(parts)))+f"concat=n={len(parts)}:v=0:a=1[out]"
+            run_ffmpeg([*args,"-filter_complex",filters,"-map","[out]","-c:a","flac",str(target)])
     finally:
         shutil.rmtree(work)
     if not 0<target.stat().st_size<providers.MAX_BYTES:
@@ -135,7 +144,13 @@ def transcript(j):
     jid=j["id"]; f=folder(jid); request=read_json(f/"input.json")
     update(jid,stage="preparing_audio",progress=5)
     files=[f/"audio"/x["stored"] for x in request["files"]]
-    audio,duration=merge(files,f/"merged.flac",lambda p:update(jid,stage="merging_audio",progress=p))
+    groups=request.get("recording_devices")
+    if groups and len(groups)>1:
+        audio=audio_client.process(jid,f,files,groups,lambda p:update(jid,stage="merging_audio",progress=p))
+        duration=probe(audio)
+    else:
+        if groups:files=[files[i] for i in groups[0]["file_indices"]]
+        audio,duration=merge(files,f/"merged.flac",lambda p:update(jid,stage="merging_audio",progress=p))
     update(jid,stage="uploading_to_azure",progress=30,duration_seconds=duration)
     if MOCK:
         raw={"phrases":[{"speaker":1,"offsetMilliseconds":0,"durationMilliseconds":200,"text":"نمونه آزمایشی"}]}
@@ -269,7 +284,7 @@ async def lifespan(app):
     stop.set();pool.shutdown(wait=True)
     event("service_stopped")
 
-app=FastAPI(title="Voshio Processing API",version="1.0.1",lifespan=lifespan)
+app=FastAPI(title="Voshio Processing API",version="1.1.0",lifespan=lifespan)
 @app.middleware("http")
 async def request_log(request, call_next):
     request_id=uuid.uuid4().hex;start=time.monotonic()
@@ -302,8 +317,14 @@ def health():return {"status":"ok","mock_providers":MOCK}
 
 @app.post("/v1/transcriptions",status_code=202,dependencies=[Depends(auth)])
 async def upload(meeting_id:Annotated[str,Form(min_length=1,max_length=128)],title:Annotated[str,Form(min_length=1,max_length=250)],
-                 files:Annotated[list[UploadFile],File()]):
+                 files:Annotated[list[UploadFile],File()],recording_manifest:Annotated[str|None,Form(max_length=16000)]=None):
     if not 1<=len(files)<=MAX_FILES:raise HTTPException(422,"Unsupported number of files")
+    groups=None
+    if recording_manifest is not None:
+        try:groups=parse_manifest(recording_manifest,len(files))
+        except ValueError as e:raise HTTPException(422,str(e)) from e
+        if len(groups)>1 and not audio_client.enabled():
+            raise HTTPException(503,"Grouped recording service not configured")
     if row("SELECT id FROM jobs WHERE meeting_id=? AND kind='transcription'",(meeting_id,)):
         raise HTTPException(409,"Meeting already has a transcription; retrieve by meeting ID.")
     jid=uuid.uuid4().hex;f=folder(jid);(f/"audio").mkdir(parents=True)
@@ -320,7 +341,9 @@ async def upload(meeting_id:Annotated[str,Form(min_length=1,max_length=128)],tit
                     w.write(block);digest.update(block)
             if size==0:raise HTTPException(422,"Empty audio file")
             metadata.append({"stored":name,"size":size,"sha256":digest.hexdigest()})
-        write_json(f/"input.json",{"title":title,"files":metadata})
+        request={"title":title,"files":metadata}
+        if groups is not None:request["recording_devices"]=groups
+        write_json(f/"input.json",request)
         with db() as c:enqueue(c,jid,meeting_id,"transcription",None)
     except sqlite3.IntegrityError:
         shutil.rmtree(f);raise HTTPException(409,"Meeting already has a transcription")

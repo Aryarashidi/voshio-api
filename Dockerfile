@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py providers.py ./
+COPY app.py providers.py grouping.py audio_client.py ./
 COPY prompts ./prompts
 RUN useradd --system --uid 10001 voshio && mkdir /data && chown voshio /data
 USER voshio

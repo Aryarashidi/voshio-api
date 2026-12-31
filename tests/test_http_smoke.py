@@ -1,10 +1,12 @@
 """Offline real-HTTP test, no provider credentials or production data."""
-import os,sys,time,tempfile,subprocess,json,urllib.request,urllib.error,io,wave,struct,uuid
+import os,sys,time,tempfile,subprocess,json,urllib.request,urllib.error,io,wave,struct,uuid,socket
 from pathlib import Path
 KEY="mock-test-key-not-production"
 DATA=Path(tempfile.mkdtemp(prefix="voshio-http-smoke-"))
 os.environ.update(MOCK_PROVIDERS="1",VOSHIO_API_KEY=KEY,DATA_DIR=str(DATA))
-BASE="http://127.0.0.1:8000"
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1",0));PORT=sock.getsockname()[1]
+BASE=f"http://127.0.0.1:{PORT}"
 def req(path,method="GET",payload=None,ctype=None,auth=True):
     headers={"X-API-Key":KEY} if auth else {}
     if isinstance(payload,dict):payload=json.dumps(payload).encode();ctype="application/json"
@@ -32,7 +34,22 @@ def wait(jid):
         if d["status"] in ("failed","succeeded"):return d
         time.sleep(.1)
     raise RuntimeError("job timeout")
-proc=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port","8000"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def count_handles(pid):
+    if os.name!="nt":return len(list(Path(f"/proc/{pid}/fd").iterdir()))
+    import ctypes
+    from ctypes import wintypes
+    k=ctypes.WinDLL("kernel32",use_last_error=True)
+    k.OpenProcess.restype=wintypes.HANDLE
+    k.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD]
+    k.GetProcessHandleCount.argtypes=[wintypes.HANDLE,ctypes.POINTER(wintypes.DWORD)]
+    k.CloseHandle.argtypes=[wintypes.HANDLE]
+    h=k.OpenProcess(0x1000,False,pid);count=wintypes.DWORD()
+    if not h:raise OSError(ctypes.get_last_error())
+    try:
+        if not k.GetProcessHandleCount(h,ctypes.byref(count)):raise OSError(ctypes.get_last_error())
+        return count.value
+    finally:k.CloseHandle(h)
+proc=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(PORT)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 try:
     for _ in range(100):
         try:
@@ -41,7 +58,7 @@ try:
         except (OSError,ValueError):time.sleep(.1)
     else:raise RuntimeError("health timeout")
     assert d["mock_providers"]
-    assert req("/openapi.json",auth=False)[1]["info"]["version"]=="1.0.1"
+    assert req("/openapi.json",auth=False)[1]["info"]["version"]=="1.1.0"
     assert req("/v1/jobs/123",auth=False)[0]==401
     s,d=upload("mock-1",[("a.wav",audio(8000)),("b.wav",audio(16000))]);assert s==202,(s,d)
     j=d["job_id"];assert d["file_count"]==2
@@ -59,10 +76,10 @@ try:
     assert wait(k)["status"]=="failed"
     logs=(DATA/"events.jsonl").read_text();assert "http_request" in logs and "upload_accepted" in logs and "retry_requested" in logs
     assert KEY not in logs and "test-user" not in logs
-    baseline=len(list(Path(f"/proc/{proc.pid}/fd").iterdir()))
+    baseline=count_handles(proc.pid)
     for _ in range(500):
         assert req("/v1/jobs/"+j)[0]==200
-    after=len(list(Path(f"/proc/{proc.pid}/fd").iterdir()))
+    after=count_handles(proc.pid)
     assert after<=baseline+5,(baseline,after)
     print("PASS: real mock HTTP, auth, version, merge, queue, transcript, two minutes, validation, duplicate, retry, sanitized logs, 500 status checks; FDs",baseline,"->",after)
 finally:

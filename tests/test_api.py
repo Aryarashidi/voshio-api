@@ -24,6 +24,11 @@ def test_flow():
     with TestClient(app) as c:
         assert c.get("/health").json()["mock_providers"]
         assert c.get("/v1/jobs/123").status_code==401
+        import json
+        manifest={"devices":[{"device_id":"a","file_indices":[0]},{"device_id":"b","file_indices":[1]}]}
+        r=c.post("/v1/transcriptions",headers=HEAD,data={"meeting_id":"disabled-grouped","title":"x","recording_manifest":json.dumps(manifest)},files=[("files",("a.wav",audio(),"audio/wav")),("files",("b.wav",audio(),"audio/wav"))])
+        assert r.status_code==503,r.text
+        assert c.get("/v1/meetings/disabled-grouped/transcription",headers=HEAD).status_code==404
         r=c.post("/v1/transcriptions",headers=HEAD,data={"meeting_id":"meeting-1","title":"جلسه"},files=[("files",("a.wav",audio(),"audio/wav")),("files",("b.wav",audio(16000),"audio/wav"))])
         assert r.status_code==202,r.text
         x=r.json();jid=x["job_id"];assert x["file_count"]==2

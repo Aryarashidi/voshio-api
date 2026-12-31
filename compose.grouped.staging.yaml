@@ -1,0 +1,26 @@
+# Staging only. Pair with compose.yaml after testing Linux image and available disk.
+# Supply a private AUDIO_INTERNAL_KEY via environment; no worker host port is exposed.
+services:
+  voshio:
+    environment:
+      AUDIO_PIPELINE_URL: http://audio-pipeline:8001
+      AUDIO_INTERNAL_KEY: "${AUDIO_INTERNAL_KEY:?Set AUDIO_INTERNAL_KEY}"
+  audio-pipeline:
+    build:
+      context: ../voshio-audio-pipline
+      dockerfile: Dockerfile.http
+    environment:
+      AUDIO_INTERNAL_KEY: "${AUDIO_INTERNAL_KEY:?Set AUDIO_INTERNAL_KEY}"
+    volumes:
+      - audio-jobs:/audio-jobs
+    restart: unless-stopped
+    mem_limit: 4g
+    cpus: 1.5
+    stop_grace_period: 3h
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+volumes:
+  audio-jobs:
