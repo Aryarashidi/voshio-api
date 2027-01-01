@@ -12,3 +12,6 @@ Copy .env.example to .env locally and populate credentials via secure deployment
 
 ## Version 1.1 grouped recordings
 See [HTTP contract and deployment guide](docs/GROUPED-RECORDINGS-API.md). Existing endpoint is unchanged; optional recording_manifest selects grouped processing.
+
+## Version 1.2 speaker review
+See [speaker review API](docs/SPEAKER-REVIEW-API.md) and [Postman v1.2](docs/postman/Voshio-API-v1.2.postman_collection.json). Optional names and server-side clips are available before minutes; legacy requests remain supported. This is a local feature branch until deployed.

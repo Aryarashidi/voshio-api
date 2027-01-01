@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0] - 2027-01-01
+
+- Optional speaker review after transcription: authenticated on-demand MP3 samples, confirmation/skip, names and merges; immutable per-minutes-job snapshot.
+- Existing uploads, transcription, minutes and result routes remain compatible. Base prompt unchanged. No new provider calls for speaker review.
+- Contract: [speaker review API](docs/SPEAKER-REVIEW-API.md), [validation](docs/SPEAKER-REVIEW-VALIDATION.md), [Postman 1.2](docs/postman/Voshio-API-v1.2.postman_collection.json).
+- Offline local tests passed (new review flow, real HTTP regression, SQLite, actual grouped audio, source-aligned sample); live providers and Linux staging remain pending.
+
 ## [1.1.0] – 2026-12-31
 
 ### Added

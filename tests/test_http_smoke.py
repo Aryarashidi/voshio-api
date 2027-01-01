@@ -58,7 +58,7 @@ try:
         except (OSError,ValueError):time.sleep(.1)
     else:raise RuntimeError("health timeout")
     assert d["mock_providers"]
-    assert req("/openapi.json",auth=False)[1]["info"]["version"]=="1.1.0"
+    assert req("/openapi.json",auth=False)[1]["info"]["version"]=="1.2.0"
     assert req("/v1/jobs/123",auth=False)[0]==401
     s,d=upload("mock-1",[("a.wav",audio(8000)),("b.wav",audio(16000))]);assert s==202,(s,d)
     j=d["job_id"];assert d["file_count"]==2
