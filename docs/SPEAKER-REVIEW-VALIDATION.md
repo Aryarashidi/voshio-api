@@ -18,3 +18,11 @@ Local Windows validation, isolated temporary data, no production writes or paid 
 - Production health remained OK; 4.1 GiB free following the build and offline tests.
 
 Native frontend integration and concurrent long-session production load remain unverified. Production v1.1 was unchanged during staging; deployment is a subsequent step.
+
+## Production cutover — 2027-01-01
+- Release tag v1.2.0 and branch feature/speaker-review-api verified on GitHub; tag points to 17865ba (staging validation documentation); deployed image source commit 272e971. Identical application source.
+- Preserved previous API image and Compose override; read-only SQLite online backup of 92 records with integrity_check OK.
+- Recreated API service only, on existing localhost port 8000; OpenAPI reported 1.2.0, health OK with real providers enabled. All 92 original job IDs remained present (92 after), SQLite quick_check passed.
+- Existing minutes endpoint returned a nonempty Markdown result and new speaker-list endpoint returned 6 speakers with source audio available for the same retained transcription. No test job was created in production.
+- Audio Pipeline 2.1 container ID unchanged; 4.1 GiB free after deployment. Production API now 1.2; rollback via preserved previous Compose override/image (database unchanged).
+- Native frontend still needs integration of speaker confirmation and direct Markdown rendering.
